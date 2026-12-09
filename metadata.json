@@ -1,0 +1,6 @@
+{
+  "name": "Bhai City",
+  "description": "3D open-world multiplayer action sandbox with city, highway, and beach exploration, driving, swimming, male and female characters, and an interactive in-game smartphone.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

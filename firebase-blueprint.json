@@ -1,0 +1,123 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated player profile, selected boy/girl character, outfit color, and earned coins.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "In-game player nickname (1-30 chars)." },
+        "characterType": {
+          "type": "string",
+          "enum": ["BOY_SHERU", "BOY_ARJUN", "GIRL_PRIYA", "GIRL_ZOYA"],
+          "description": "Playable male or female avatar preset."
+        },
+        "outfitColor": {
+          "type": "string",
+          "enum": ["AMBER", "CYAN", "CRIMSON", "EMERALD", "GOLD"],
+          "description": "Primary outfit color theme."
+        },
+        "coins": { "type": "integer", "description": "In-game earned city credits." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["userId", "displayName", "characterType", "outfitColor", "coins", "createdAt", "updatedAt"]
+    },
+    "GameRoom": {
+      "title": "GameRoom",
+      "description": "Open-world multiplayer session room with shared time/weather and player count.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "description": "Firebase Auth UID of the room creator." },
+        "name": { "type": "string", "description": "Lobby name (3-40 chars)." },
+        "visibility": {
+          "type": "string",
+          "enum": ["PUBLIC", "PRIVATE"],
+          "description": "Lobby visibility."
+        },
+        "weather": {
+          "type": "string",
+          "enum": ["SUNSET", "DAY", "NIGHT", "RAIN"],
+          "description": "Shared city lighting and weather mode."
+        },
+        "playerCount": { "type": "integer", "description": "Active players in lobby (1-20)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": ["hostId", "name", "visibility", "weather", "playerCount", "createdAt", "updatedAt"]
+    },
+    "RoomPlayer": {
+      "title": "RoomPlayer",
+      "description": "Real-time state of a player inside a multiplayer open-world room.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "roomVisibility": {
+          "type": "string",
+          "enum": ["PUBLIC", "PRIVATE"],
+          "description": "Denormalized visibility from parent room for rule evaluation."
+        },
+        "displayName": { "type": "string", "description": "Player name shown above avatar." },
+        "characterType": {
+          "type": "string",
+          "enum": ["BOY_SHERU", "BOY_ARJUN", "GIRL_PRIYA", "GIRL_ZOYA"]
+        },
+        "outfitColor": {
+          "type": "string",
+          "enum": ["AMBER", "CYAN", "CRIMSON", "EMERALD", "GOLD"]
+        },
+        "x": { "type": "number", "description": "World X coordinate." },
+        "y": { "type": "number", "description": "World Y altitude coordinate." },
+        "z": { "type": "number", "description": "World Z coordinate." },
+        "yaw": { "type": "number", "description": "Facing angle in degrees." },
+        "speed": { "type": "number", "description": "Current movement speed." },
+        "actionState": {
+          "type": "string",
+          "enum": ["IDLE", "WALK", "RUN", "SWIM", "DRIVE_CAR", "DRIVE_BIKE", "DRIVE_JEEP", "DRIVE_BOAT"]
+        },
+        "vehicleType": {
+          "type": "string",
+          "enum": ["NONE", "SUPERCAR", "DESI_BIKE", "SUV_JEEP", "SPEEDBOAT"]
+        },
+        "emoteText": { "type": "string", "description": "Optional status/emote bubble text." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "roomVisibility", "displayName", "characterType", "outfitColor", "x", "y", "z", "yaw", "speed", "actionState", "vehicleType", "createdAt", "updatedAt"]
+    },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "In-game phone chat or alert message inside a multiplayer room.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "description": "Firebase Auth UID of message author." },
+        "senderName": { "type": "string", "description": "Display name of sender." },
+        "roomVisibility": {
+          "type": "string",
+          "enum": ["PUBLIC", "PRIVATE"]
+        },
+        "text": { "type": "string", "description": "Message text (1-160 chars)." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "senderName", "roomVisibility", "text", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile and wardrobe configuration."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/GameRoom" },
+      "description": "Multiplayer open-world lobbies."
+    },
+    "/rooms/{roomId}/players/{playerId}": {
+      "schema": { "$ref": "#/entities/RoomPlayer" },
+      "description": "Live multiplayer player positions, animations, and vehicles."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RoomMessage" },
+      "description": "Live in-game smartphone chat messages in a room."
+    }
+  }
+}

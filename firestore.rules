@@ -1,0 +1,194 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCharacter(c) {
+      return c in ['BOY_SHERU', 'BOY_ARJUN', 'GIRL_PRIYA', 'GIRL_ZOYA'];
+    }
+
+    function isValidOutfitColor(c) {
+      return c in ['AMBER', 'CYAN', 'CRIMSON', 'EMERALD', 'GOLD'];
+    }
+
+    function isValidVisibility(v) {
+      return v in ['PUBLIC', 'PRIVATE'];
+    }
+
+    function isValidWeather(w) {
+      return w in ['SUNSET', 'DAY', 'NIGHT', 'RAIN'];
+    }
+
+    function isValidActionState(s) {
+      return s in ['IDLE', 'WALK', 'RUN', 'SWIM', 'DRIVE_CAR', 'DRIVE_BIKE', 'DRIVE_JEEP', 'DRIVE_BOAT'];
+    }
+
+    function isValidVehicleType(v) {
+      return v in ['NONE', 'SUPERCAR', 'DESI_BIKE', 'SUV_JEEP', 'SPEEDBOAT'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 30 &&
+             isValidCharacter(data.characterType) &&
+             isValidOutfitColor(data.outfitColor) &&
+             data.coins is int && data.coins >= 0 && data.coins <= 10000000 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGameRoom(data) {
+      return data.hostId is string &&
+             data.name is string && data.name.size() >= 3 && data.name.size() <= 40 &&
+             isValidVisibility(data.visibility) &&
+             isValidWeather(data.weather) &&
+             data.playerCount is int && data.playerCount >= 1 && data.playerCount <= 20 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoomPlayer(data) {
+      return data.userId is string &&
+             isValidVisibility(data.roomVisibility) &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 30 &&
+             isValidCharacter(data.characterType) &&
+             isValidOutfitColor(data.outfitColor) &&
+             data.x is number && data.x >= -600.0 && data.x <= 600.0 &&
+             data.y is number && data.y >= -50.0 && data.y <= 250.0 &&
+             data.z is number && data.z >= -600.0 && data.z <= 600.0 &&
+             data.yaw is number && data.yaw >= -360.0 && data.yaw <= 360.0 &&
+             data.speed is number && data.speed >= -80.0 && data.speed <= 160.0 &&
+             isValidActionState(data.actionState) &&
+             isValidVehicleType(data.vehicleType) &&
+             (!('emoteText' in data) || (data.emoteText is string && data.emoteText.size() <= 60)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoomMessage(data) {
+      return data.senderId is string &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 30 &&
+             isValidVisibility(data.roomVisibility) &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 160 &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    // 1. User Profiles (strictly private to owner)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && request.auth.uid == userId;
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'characterType', 'outfitColor', 'coins', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'characterType', 'outfitColor', 'coins', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'characterType', 'outfitColor', 'coins', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 2. Multiplayer Rooms
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) &&
+                    (existing().visibility == 'PUBLIC' || existing().hostId == request.auth.uid);
+      allow list: if isSignedIn() &&
+                     (resource.data.visibility == 'PUBLIC' || resource.data.hostId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       incoming().hostId == request.auth.uid &&
+                       incoming().keys().hasAll(['hostId', 'name', 'visibility', 'weather', 'playerCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['hostId', 'name', 'visibility', 'weather', 'playerCount', 'createdAt', 'updatedAt']) &&
+                       isValidGameRoom(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(roomId) &&
+                       isValidGameRoom(incoming()) &&
+                       incoming().hostId == existing().hostId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (existing().hostId == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'visibility', 'weather', 'playerCount', 'updatedAt'])) ||
+                         (existing().visibility == 'PUBLIC' &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['playerCount', 'weather', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(roomId) && existing().hostId == request.auth.uid;
+
+      // 3. Live Players inside Room
+      match /players/{playerId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(playerId) &&
+                      (request.auth.uid == playerId || existing().roomVisibility == 'PUBLIC');
+        allow list: if isSignedIn() && resource.data.roomVisibility == 'PUBLIC';
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerId) &&
+                         request.auth.uid == playerId &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'roomVisibility', 'displayName', 'characterType', 'outfitColor', 'x', 'y', 'z', 'yaw', 'speed', 'actionState', 'vehicleType', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'roomVisibility', 'displayName', 'characterType', 'outfitColor', 'x', 'y', 'z', 'yaw', 'speed', 'actionState', 'vehicleType', 'emoteText', 'createdAt', 'updatedAt']) &&
+                         isValidRoomPlayer(incoming()) &&
+                         exists(/databases/$(database)/documents/rooms/$(roomId));
+
+        allow update: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(playerId) &&
+                         request.auth.uid == playerId &&
+                         isValidRoomPlayer(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['roomVisibility', 'displayName', 'characterType', 'outfitColor', 'x', 'y', 'z', 'yaw', 'speed', 'actionState', 'vehicleType', 'emoteText', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(playerId) && request.auth.uid == playerId;
+      }
+
+      // 4. Live Room Phone Chat Messages
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(roomId) && isValidId(messageId) &&
+                      (existing().senderId == request.auth.uid || existing().roomVisibility == 'PUBLIC');
+        allow list: if isSignedIn() && resource.data.roomVisibility == 'PUBLIC';
+
+        allow create: if isSignedIn() &&
+                         isValidId(roomId) &&
+                         isValidId(messageId) &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().keys().hasAll(['senderId', 'senderName', 'roomVisibility', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['senderId', 'senderName', 'roomVisibility', 'text', 'createdAt']) &&
+                         isValidRoomMessage(incoming()) &&
+                         exists(/databases/$(database)/documents/rooms/$(roomId));
+
+        allow delete: if isSignedIn() && isValidId(roomId) && isValidId(messageId) && existing().senderId == request.auth.uid;
+      }
+    }
+  }
+}
